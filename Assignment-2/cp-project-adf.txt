@@ -1,0 +1,149 @@
+{
+    "name": "pl_nyc_taxi_etl",
+    "properties": {
+        "activities": [
+            {
+                "name": "Copy API to raw",
+                "type": "Copy",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "DelimitedTextSource",
+                        "storeSettings": {
+                            "type": "HttpReadSettings",
+                            "requestMethod": "GET"
+                        },
+                        "formatSettings": {
+                            "type": "DelimitedTextReadSettings"
+                        }
+                    },
+                    "sink": {
+                        "type": "DelimitedTextSink",
+                        "storeSettings": {
+                            "type": "AzureBlobFSWriteSettings"
+                        },
+                        "formatSettings": {
+                            "type": "DelimitedTextWriteSettings",
+                            "quoteAllText": true,
+                            "fileExtension": ".txt"
+                        }
+                    },
+                    "enableStaging": false,
+                    "translator": {
+                        "type": "TabularTranslator",
+                        "typeConversion": true,
+                        "typeConversionSettings": {
+                            "allowDataTruncation": true,
+                            "treatBooleanAsNumber": false
+                        }
+                    }
+                },
+                "inputs": [
+                    {
+                        "referenceName": "ds_nyc_taxi_api",
+                        "type": "DatasetReference",
+                        "parameters": {
+                            "sourceURL": {
+                                "value": "@pipeline().parameters.sourceURL",
+                                "type": "Expression"
+                            }
+                        }
+                    }
+                ],
+                "outputs": [
+                    {
+                        "referenceName": "ds_raw_taxi_csv",
+                        "type": "DatasetReference"
+                    }
+                ]
+            },
+            {
+                "name": "Filter and aggregate",
+                "type": "ExecuteDataFlow",
+                "dependsOn": [
+                    {
+                        "activity": "Copy API to raw",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "dataflow": {
+                        "referenceName": "df_filter_aggregate",
+                        "type": "DataFlowReference",
+                        "parameters": {
+                            "filterThreshold": {
+                                "value": "@pipeline().parameters.filterThreshold",
+                                "type": "Expression"
+                            }
+                        }
+                    },
+                    "compute": {
+                        "coreCount": 8,
+                        "computeType": "General"
+                    },
+                    "traceLevel": "Fine"
+                }
+            },
+            {
+                "name": "Analyze parquet in Databricks",
+                "type": "DatabricksNotebook",
+                "dependsOn": [
+                    {
+                        "activity": "Filter and aggregate",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "notebookPath": "/Users/ashish.kumar.2932000@gmail.com/Analyze processed taxi",
+                    "baseParameters": {
+                        "processed_path": "abfss://cpc@cpsamodule7.dfs.core.windows.net/processed"
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "AzureDatabricks1",
+                    "type": "LinkedServiceReference"
+                }
+            }
+        ],
+        "parameters": {
+            "sourceURL": {
+                "type": "string"
+            },
+            "filterThreshold": {
+                "type": "int",
+                "defaultValue": 0
+            }
+        },
+        "annotations": [],
+        "lastPublishTime": "2026-08-11T07:03:27Z"
+    },
+    "type": "Microsoft.DataFactory/factories/pipelines"
+}
