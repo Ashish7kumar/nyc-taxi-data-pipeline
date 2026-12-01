@@ -1,4 +1,4 @@
-# Module 7 — NYC Taxi Data Engineering
+# NYC Taxi Data Engineering
 
 Two assignments that turn sample NYC yellow-taxi trips into a star schema and an orchestrated Azure pipeline.
 
